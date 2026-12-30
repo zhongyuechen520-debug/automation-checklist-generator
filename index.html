@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>自动化清单生成器 · 跃迁时刻</title>
+<meta name="description" content="把一件重复工作，变成一份能直接交给 AI 助手执行的清单：步骤、失败预案、人工检查点，一次生成。">
+<style>
+  :root{
+    --cream:#FBF4E6; --cream2:#FFFDF7; --ink:#2B2118; --muted:#8A7A66;
+    --orange:#E86A2C; --orange2:#F49B4A; --gold:#C9A24B; --line:#EBDDC4;
+    --card:#FFFFFF; --ok:#2E7D4F;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:linear-gradient(180deg,#FDF8EE 0%,var(--cream) 320px,#F7EDD8 100%);
+    color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.65;padding:0 16px 64px}
+  .wrap{max-width:880px;margin:0 auto}
+  header{text-align:center;padding:52px 0 8px}
+  .sun{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;
+    background:radial-gradient(circle at 50% 78%,#F6C453 0 34%,var(--orange2) 55%,var(--orange) 100%);
+    box-shadow:0 10px 28px rgba(232,106,44,.35);position:relative;overflow:hidden}
+  .sun::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22%;
+    background:var(--cream);border-radius:50% 50% 0 0/100% 100% 0 0}
+  .brand{letter-spacing:.55em;text-indent:.55em;font-size:13px;color:var(--gold);font-weight:600}
+  h1{font-family:"Songti SC","STSong","SimSun",serif;font-size:clamp(28px,5.4vw,42px);
+    font-weight:700;margin:10px 0 8px}
+  .sub{color:var(--muted);font-size:15px;max-width:560px;margin:0 auto}
+  .presets{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:26px 0 18px}
+  .presets span{color:var(--muted);font-size:13px;align-self:center}
+  .chip{border:1px solid var(--line);background:var(--cream2);color:var(--ink);
+    padding:7px 16px;border-radius:999px;font-size:14px;cursor:pointer;transition:.15s}
+  .chip:hover{border-color:var(--orange2);color:var(--orange)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;
+    padding:26px 24px;box-shadow:0 14px 36px rgba(120,84,40,.08);margin-bottom:20px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
+  label b{color:var(--orange)}
+  input,select,textarea{width:100%;border:1px solid var(--line);border-radius:12px;
+    background:var(--cream2);padding:11px 13px;font-size:15px;color:var(--ink);
+    font-family:inherit;outline:none;transition:.15s}
+  input:focus,select:focus,textarea:focus{border-color:var(--orange2);
+    box-shadow:0 0 0 3px rgba(244,155,74,.18)}
+  textarea{resize:vertical;min-height:64px}
+  .full{grid-column:1/-1}
+  .checks{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+  .check{display:flex;align-items:center;gap:7px;border:1px solid var(--line);
+    background:var(--cream2);border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
+  .check input{width:auto;accent-color:var(--orange)}
+  .score{margin-top:16px;font-size:14px;color:var(--muted)}
+  .score b{color:var(--orange)}
+  .btn{display:block;width:100%;margin-top:20px;border:none;cursor:pointer;
+    background:linear-gradient(135deg,var(--orange2),var(--orange));color:#fff;
+    font-size:17px;font-weight:700;padding:15px;border-radius:14px;letter-spacing:.08em;
+    box-shadow:0 10px 24px rgba(232,106,44,.32);transition:.15s}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 14px 28px rgba(232,106,44,.38)}
+  #result{display:none}
+  #result h2{font-family:"Songti SC","STSong",serif;font-size:21px;margin-bottom:4px}
+  #result .tip{color:var(--muted);font-size:13px;margin-bottom:14px}
+  pre{white-space:pre-wrap;word-break:break-word;background:#2B2118;color:#F7EDD8;
+    border-radius:14px;padding:20px;font-size:14px;line-height:1.75;
+    font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;max-height:560px;overflow:auto}
+  .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .actions button{flex:1;min-width:140px;padding:13px;border-radius:12px;font-size:15px;
+    font-weight:600;cursor:pointer;transition:.15s}
+  .primary{background:var(--ink);color:#F7EDD8;border:none}
+  .ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  .ghost:hover{border-color:var(--orange2);color:var(--orange)}
+  footer{text-align:center;color:var(--muted);font-size:13px;margin-top:34px;line-height:1.9}
+  footer .sig{font-family:"Songti SC","STSong",serif;color:var(--ink);font-size:14px}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,80px);
+    background:var(--ink);color:#F7EDD8;padding:11px 22px;border-radius:999px;
+    font-size:14px;transition:.3s;opacity:0;pointer-events:none;z-index:9}
+  .toast.show{transform:translate(-50%,0);opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="sun"></div>
+    <div class="brand">跃迁时刻</div>
+    <h1>自动化清单生成器</h1>
+    <p class="sub">把一件重复工作，变成一份能直接交给 AI 助手执行的清单。<br>步骤、失败预案、人工检查点，一次写全。</p>
+  </header>
+
+  <div class="presets">
+    <span>试试现成的例子：</span>
+    <button class="chip" onclick="preset('morning')">晨间报告</button>
+    <button class="chip" onclick="preset('weekly')">周报汇总</button>
+    <button class="chip" onclick="preset('followup')">客户跟进提醒</button>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div class="full">
+        <label>要自动化的重复工作 <b>*</b></label>
+        <input id="task" placeholder="例：每天早上查数据，写一份简报发给我">
+      </div>
+      <div>
+        <label>执行频率</label>
+        <select id="freq">
+          <option>每个工作日早上 8:30</option>
+          <option>每天早上 7:30</option>
+          <option>每天晚上 21:00</option>
+          <option>每周一早上 9:00</option>
+          <option>每周五下午 17:00</option>
+          <option>每月 1 号</option>
+          <option>我手动触发时</option>
+        </select>
+      </div>
+      <div>
+        <label>数据从哪里来</label>
+        <input id="source" placeholder="例：邮箱、表格、某个网站、我的日历">
+      </div>
+      <div>
+        <label>输出成什么样</label>
+        <select id="output">
+          <option>一份简短的文字报告</option>
+          <option>一张表格（可复制到 Excel）</option>
+          <option>一条提醒消息</option>
+          <option>一篇排版好的文档</option>
+          <option>一个待办清单</option>
+        </select>
+      </div>
+      <div>
+        <label>结果发到哪里</label>
+        <input id="dest" placeholder="例：发到我的微信 / 邮箱 / 直接在这里给我">
+      </div>
+      <div class="full">
+        <label>特别要注意的（可选）</label>
+        <textarea id="notes" placeholder="例：数字必须注明来源和时间；拿不准的不要猜，标出来问我"></textarea>
+      </div>
+      <div class="full">
+        <label>先自查：这件事适合自动化吗？（选对对象的三条标准）</label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" class="std" onchange="score()"> 高频重复</label>
+          <label class="check"><input type="checkbox" class="std" onchange="score()"> 步骤固定</label>
+          <label class="check"><input type="checkbox" class="std" onchange="score()"> 结果可检查</label>
+        </div>
+        <div class="score" id="score">勾选上面三条，看看它适不适合交给 AI。</div>
+      </div>
+    </div>
+    <button class="btn" onclick="generate()">生成执行清单</button>
+  </div>
+
+  <div class="card" id="result">
+    <h2>你的执行清单</h2>
+    <p class="tip">整段复制，粘贴给你的 AI 助手（Muse、ChatGPT 等都可以），它就会照着做。先手动跑通一次，再让它定时。</p>
+    <pre id="out"></pre>
+    <div class="actions">
+      <button class="primary" onclick="copyOut()">复制清单</button>
+      <button class="ghost" onclick="downloadOut()">下载为 .md 文件</button>
+    </div>
+  </div>
+
+  <footer>
+    <div class="sig">跃迁时刻：记录用 AI 构建自动化系统的真实过程。</div>
+    <div>这个小工具本身，就是公众号「跃迁时刻」第 03 篇的实录主角——没买服务器，没花一分钱。</div>
+  </footer>
+</div>
+<div class="toast" id="toast">已复制，去粘贴给你的 AI 助手吧</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const PRESETS = {
+  morning:{task:"每天早上查最新数据，写一份简报发给我",freq:"每个工作日早上 8:30",
+    source:"我指定的几个网站和邮箱",output:"一份简短的文字报告",dest:"直接发给我",
+    notes:"每个数字注明来源和时间；数据拿不到就明说，不要猜"},
+  weekly:{task:"把这一周的工作记录汇总成周报",freq:"每周五下午 17:00",
+    source:"我的工作记录和日历",output:"一篇排版好的文档",dest:"发到我的邮箱",
+    notes:"按项目分组；没完成的事单独列出来，不要美化"},
+  followup:{task:"检查哪些客户该跟进了，提醒我",freq:"每天早上 7:30",
+    source:"我的客户表格",output:"一条提醒消息",dest:"直接发给我",
+    notes:"超过 7 天没联系的排在前面；只提醒，不要替我发消息给客户"}
+};
+function preset(k){
+  const p = PRESETS[k];
+  $("task").value=p.task; $("freq").value=p.freq; $("source").value=p.source;
+  $("output").value=p.output; $("dest").value=p.dest; $("notes").value=p.notes;
+  document.querySelectorAll(".std").forEach(c=>c.checked=true); score();
+  generate();
+}
+function score(){
+  const n = document.querySelectorAll(".std:checked").length;
+  const msg = ["勾选上面三条，看看它适不适合交给 AI。",
+    "只满足 1 条：先别急着自动化，可能手动做反而更快。",
+    "满足 2 条：可以试，先手动跑通一次看看效果。",
+    "三条全满足：这正是适合自动化的活，放心交给 AI。"][n];
+  $("score").innerHTML = "适合度 <b>" + n + " / 3</b> · " + msg;
+}
+function generate(){
+  const task = $("task").value.trim();
+  if(!task){ alert("先写下你要自动化的那件重复工作"); $("task").focus(); return; }
+  const freq=$("freq").value, source=$("source").value.trim()||"我提供的数据",
+        output=$("output").value, dest=$("dest").value.trim()||"直接发给我",
+        notes=$("notes").value.trim();
+  const lines = [
+    "【自动化任务清单】",
+    "",
+    "任务：" + task,
+    "执行时间：" + freq,
+    "数据来源：" + source,
+    "输出形式：" + output,
+    "送达方式：" + dest,
+    "",
+    "执行步骤：",
+    "1. 先确认数据来源可达，记录本次取数的时间。",
+    "2. 按固定口径整理数据，口径不要每次变；变了要告诉我。",
+    "3. 生成" + output + "，关键数字注明来源。",
+    "4. 自查一遍：有没有缺项、过期数据、明显对不上的数字。",
+    "5. " + dest + "，并附一句本次是否一切正常。",
+    "",
+    "失败预案：",
+    "- 数据拿不到：不要猜、不要用旧数据冒充，明确告诉我哪一项缺失。",
+    "- 结果和上次差异很大：先标出来让我确认，不要直接当结论。",
+    "- 连续两次失败：停下来向我报告原因，不要无限重试。",
+    "",
+    "人工检查点：",
+    "- 前三次运行，我会逐次检查结果；没问题后再转入定时自动运行。",
+    "- 涉及花钱、对外发送、删除数据时，必须先经我确认。",
+    "- 每周我抽查一次，口径或需求变了及时更新这份清单。"
+  ];
+  if(notes){ lines.push("", "特别注意：", "- " + notes); }
+  lines.push("", "—— 由「跃迁时刻 · 自动化清单生成器」生成");
+  $("out").textContent = lines.join("\n");
+  $("result").style.display = "block";
+  $("result").scrollIntoView({behavior:"smooth", block:"start"});
+}
+function copyOut(){
+  const t = $("out").textContent;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(showToast).catch(()=>fallbackCopy(t));
+  } else fallbackCopy(t);
+}
+function fallbackCopy(t){
+  const ta=document.createElement("textarea"); ta.value=t; document.body.appendChild(ta);
+  ta.select(); document.execCommand("copy"); ta.remove(); showToast();
+}
+function showToast(){
+  const el=$("toast"); el.classList.add("show");
+  setTimeout(()=>el.classList.remove("show"),2200);
+}
+function downloadOut(){
+  const blob=new Blob([$("out").textContent],{type:"text/markdown;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="自动化执行清单.md"; a.click(); URL.revokeObjectURL(a.href);
+}
+</script>
+</body>
+</html>
