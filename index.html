@@ -31,6 +31,12 @@
   .chip{border:1px solid var(--line);background:var(--cream2);color:var(--ink);
     padding:7px 16px;border-radius:999px;font-size:14px;cursor:pointer;transition:.15s}
   .chip:hover{border-color:var(--orange2);color:var(--orange)}
+  .opts{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+  .opt{border:1px solid var(--line);background:#fff;color:var(--muted);
+    padding:6px 13px;border-radius:999px;font-size:13px;cursor:pointer;transition:.15s}
+  .opt:hover{border-color:var(--orange2);color:var(--orange)}
+  .opt.on{background:linear-gradient(135deg,var(--orange2),var(--orange));
+    color:#fff;border-color:transparent;font-weight:600}
   .card{background:var(--card);border:1px solid var(--line);border-radius:20px;
     padding:26px 24px;box-shadow:0 14px 36px rgba(120,84,40,.08);margin-bottom:20px}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -95,7 +101,17 @@
     <div class="grid">
       <div class="full">
         <label>要自动化的重复工作 <b>*</b></label>
-        <input id="task" placeholder="例：每天早上查数据，写一份简报发给我">
+        <input id="task" placeholder="点下面选一个，或者自己打字">
+        <div class="opts" data-for="task">
+          <button class="opt" onclick="pick(this)">查数据写简报</button>
+          <button class="opt" onclick="pick(this)">汇总表格数据</button>
+          <button class="opt" onclick="pick(this)">整理邮箱和待办</button>
+          <button class="opt" onclick="pick(this)">写周报 / 月报</button>
+          <button class="opt" onclick="pick(this)">提醒客户跟进</button>
+          <button class="opt" onclick="pick(this)">盯价格 / 库存变化</button>
+          <button class="opt" onclick="pick(this)">整理会议纪要</button>
+          <button class="opt" onclick="pick(this)">搜集行业资讯</button>
+        </div>
       </div>
       <div>
         <label>执行频率</label>
@@ -111,7 +127,15 @@
       </div>
       <div>
         <label>数据从哪里来</label>
-        <input id="source" placeholder="例：邮箱、表格、某个网站、我的日历">
+        <input id="source" placeholder="点下面选，或者自己打字">
+        <div class="opts" data-for="source">
+          <button class="opt" onclick="pick(this)">我的邮箱</button>
+          <button class="opt" onclick="pick(this)">Excel / 表格</button>
+          <button class="opt" onclick="pick(this)">指定网站</button>
+          <button class="opt" onclick="pick(this)">我的日历</button>
+          <button class="opt" onclick="pick(this)">聊天记录</button>
+          <button class="opt" onclick="pick(this)">我手动提供</button>
+        </div>
       </div>
       <div>
         <label>输出成什么样</label>
@@ -125,11 +149,24 @@
       </div>
       <div>
         <label>结果发到哪里</label>
-        <input id="dest" placeholder="例：发到我的微信 / 邮箱 / 直接在这里给我">
+        <input id="dest" placeholder="点下面选，或者自己打字">
+        <div class="opts" data-for="dest">
+          <button class="opt" onclick="pick(this)">直接发给我</button>
+          <button class="opt" onclick="pick(this)">发到我的邮箱</button>
+          <button class="opt" onclick="pick(this)">发到我的微信</button>
+          <button class="opt" onclick="pick(this)">存成文档给我</button>
+        </div>
       </div>
       <div class="full">
         <label>特别要注意的（可选）</label>
-        <textarea id="notes" placeholder="例：数字必须注明来源和时间；拿不准的不要猜，标出来问我"></textarea>
+        <textarea id="notes" placeholder="可多选下面的，或者自己打字"></textarea>
+        <div class="opts" data-for="notes" data-multi="1">
+          <button class="opt" onclick="pick(this)">数字注明来源和时间</button>
+          <button class="opt" onclick="pick(this)">拿不准不要猜，先问我</button>
+          <button class="opt" onclick="pick(this)">不要替我对外发送</button>
+          <button class="opt" onclick="pick(this)">和上次差异大要标出来</button>
+          <button class="opt" onclick="pick(this)">简短一点，别写长文</button>
+        </div>
       </div>
       <div class="full">
         <label>先自查：这件事适合自动化吗？（选对对象的三条标准）</label>
@@ -174,10 +211,24 @@ const PRESETS = {
     source:"我的客户表格",output:"一条提醒消息",dest:"直接发给我",
     notes:"超过 7 天没联系的排在前面；只提醒，不要替我发消息给客户"}
 };
+function pick(el){
+  const box=el.parentElement, input=$(box.dataset.for);
+  if(box.dataset.multi){
+    el.classList.toggle("on");
+    const chosen=[...box.querySelectorAll(".opt.on")].map(b=>b.textContent.trim());
+    const custom=input.value.split("；").filter(t=>t && ![...box.querySelectorAll(".opt")].some(b=>b.textContent.trim()===t.trim()));
+    input.value=[...chosen,...custom].join("；");
+  }else{
+    const was=el.classList.contains("on");
+    box.querySelectorAll(".opt").forEach(b=>b.classList.remove("on"));
+    if(was){ input.value=""; } else { el.classList.add("on"); input.value=el.textContent.trim(); }
+  }
+}
 function preset(k){
   const p = PRESETS[k];
   $("task").value=p.task; $("freq").value=p.freq; $("source").value=p.source;
   $("output").value=p.output; $("dest").value=p.dest; $("notes").value=p.notes;
+  document.querySelectorAll(".opt.on").forEach(b=>b.classList.remove("on"));
   document.querySelectorAll(".std").forEach(c=>c.checked=true); score();
   generate();
 }
